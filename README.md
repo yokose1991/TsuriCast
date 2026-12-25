@@ -1,58 +1,103 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# TsuriCast
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Laravel 13 のアプリケーション。ローカル開発は Docker で行う。
 
-## About Laravel
+## 必要なもの
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Docker Desktop（Docker Compose v2 を含む）
+- make（macOS は標準で入っている。Windows は WSL2 上で作業する）
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+PHP / Composer / Node.js をホストに入れる必要はない。すべてコンテナの中で動かす。
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## バージョン方針
 
-## Learning Laravel
+LTS があるものは LTS、無いものは最新の安定版を使う。全員が同じ環境になるよう `latest` タグは使わず、番号で固定する。
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+| 対象 | バージョン | 区分 | 固定している場所 |
+|---|---|---|---|
+| Laravel | 13 | 最新メジャー | `composer.json` |
+| PHP | 8.6 | 最新の安定版（PHP に LTS は無い） | `docker/php/Dockerfile` |
+| Node.js | 26 | LTS | `compose.yaml` |
+| PostgreSQL | 19 | 最新メジャー（LTS は無い） | `compose.yaml` |
+| nginx | 1.30 | stable 系列 | `compose.yaml` |
+| Composer | 2 | 最新の 2.x | `docker/php/Dockerfile` |
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+バージョンを上げるときは上記の場所の番号を書き換えて `make build && make up` を実行する。パッチバージョンは `make build` で最新に追従する。
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## 初回セットアップ
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone https://github.com/yokose1991/TsuriCast.git
+cd TsuriCast
+make setup
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+`make setup` は、イメージのビルド、コンテナの起動、`composer install`、`.env` の作成と `APP_KEY` の生成、マイグレーションを順に行う。何度実行しても安全。
 
-## Contributing
+終わったら http://localhost:8082 を開く。
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+`composer install` の途中で `Could not delete ...` のようなエラーで止まった場合は、もう一度 `make setup` を実行すれば続きから進む。古い Docker Desktop（ファイル共有が gRPC FUSE のもの）で起きやすいので、Docker Desktop を最新にしてファイル共有を VirtioFS にしておくとよい。
 
-## Code of Conduct
+### DB 接続
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+`.env` の DB 設定は次の値にする（PostgreSQL コンテナ向け）。
 
-## Security Vulnerabilities
+```dotenv
+DB_CONNECTION=pgsql
+DB_HOST=db
+DB_PORT=5432
+DB_DATABASE=tsuricast
+DB_USERNAME=tsuricast
+DB_PASSWORD=secret
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## 2 回目以降
 
-## License
+```bash
+make up     # 起動
+make down   # 停止（DB のデータは残る）
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+他の人の変更を取り込んだあとは、内容に応じて次を実行する。
+
+| 変わったもの | 実行するコマンド |
+|---|---|
+| `composer.json` / `composer.lock` | `docker compose exec app composer install` |
+| マイグレーション | `make migrate` |
+| `package.json` | `docker compose restart node` |
+| `docker/` 配下・`compose.yaml` | `make build && make up` |
+
+## コンテナ構成
+
+| サービス | 役割 | ホスト側のポート |
+|---|---|---|
+| `web` | nginx | 8082 |
+| `app` | PHP-FPM（artisan / composer はここで実行） | なし |
+| `db` | PostgreSQL | 5434 |
+| `node` | Vite 開発サーバー（CSS / JS の即時反映） | 5174 |
+
+ポートが他と重なる場合は、`.env` に `APP_PORT` / `FORWARD_DB_PORT` / `VITE_PORT` を書くと変更できる。
+
+## よく使うコマンド
+
+| コマンド | 内容 |
+|---|---|
+| `make up` / `make down` | 起動 / 停止 |
+| `make shell` | `app` コンテナに入る |
+| `make migrate` | マイグレーション |
+| `make fresh` | DB を作り直して seeder を投入 |
+| `make test` | テスト（`make test TESTS=tests/Feature/ExampleTest.php` で絞り込み） |
+| `make lint` / `make format` | Pint でコードスタイルを確認 / 整形 |
+| `make logs` | 全コンテナのログを表示 |
+| `docker compose down -v` | DB のデータごと完全に消す（次回は `make setup` から） |
+
+artisan や composer を直接使うときは `docker compose exec app php artisan ...` のように `app` コンテナの中で実行する。
+
+## Linux で開発する場合
+
+ホストのユーザーとコンテナ内のユーザーの ID を合わせるため、ビルド前に `.env` へ次を追記する（値は `id -u` と `id -g` の結果）。macOS / Windows では不要。
+
+```dotenv
+WWWUSER=1000
+WWWGROUP=1000
+```
