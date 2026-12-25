@@ -1,4 +1,12 @@
+<<<<<<< Updated upstream
 # TsuriCast（仮）
+=======
+# TsuriCast
+
+![釣り竿を携えて川沿いを自転車で走る人を描いた TsuriCast のピクセルアート](docs/images/tsuricast.png)
+
+<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+>>>>>>> Stashed changes
 
 自分専用の釣果ログアプリ。釣果を記録すると、その時の気象・潮汐・位置を一緒に残す。たまった記録と予報をもとに「次に釣れそうなタイミング」を提示する、という個人向けアプリ。
 
